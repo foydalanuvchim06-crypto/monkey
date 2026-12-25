@@ -1,0 +1,1395 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+<meta name="theme-color" content="#1C1310" />
+<title>SAPYOR — 3 Maymun</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Onest:wght@500;600;700;800&family=Unbounded:wght@700;800&display=swap" rel="stylesheet" />
+<style>
+/* ============================================================
+   SAPYOR: iliq jigarrang fon, rangli simlar, yonayotgan pilik.
+   Animatsiyalar faqat transform/opacity: arzon telefonda ham silliq.
+   ============================================================ */
+:root {
+  --bg: #1C1310;
+  --panel: #2C1F19;
+  --panel-2: #3A2A21;
+  --line: #523D30;
+  --text: #FBF1E4;
+  --muted: #C2AB99;
+  --amber: #FFB020;
+  --amber-deep: #B86A00;
+  --danger: #FF4757;
+  --ok: #2BD67B;
+  --display: 'Unbounded', 'Onest', system-ui, sans-serif;
+  --ui: 'Onest', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --out: cubic-bezier(0.22, 1, 0.36, 1);
+  --safe-t: max(env(safe-area-inset-top, 0px), calc(var(--tg-safe-area-inset-top, 0px) + var(--tg-content-safe-area-inset-top, 0px)));
+  --safe-b: max(env(safe-area-inset-bottom, 0px), var(--tg-safe-area-inset-bottom, 0px));
+}
+*, *::before, *::after { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+[hidden] { display: none !important; }
+html, body {
+  margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none;
+  background: var(--bg); color: var(--text);
+  font-family: var(--ui); font-weight: 600; -webkit-font-smoothing: antialiased;
+  user-select: none; -webkit-user-select: none; touch-action: manipulation;
+}
+body { transition: background-color .45s ease, color .45s ease; }
+button { font: inherit; color: inherit; border: 0; background: none; padding: 0; cursor: pointer; touch-action: manipulation; }
+button:focus-visible, .code-wrap:focus-within .code-cell { outline: 2px solid var(--amber); outline-offset: 2px; }
+
+/* ---------- Fon ---------- */
+.bg { position: fixed; inset: 0; pointer-events: none; transition: opacity .5s ease;
+  background: radial-gradient(120% 60% at 50% 0%, #3B2619 0%, rgba(59,38,25,0) 70%); }
+.bg-monkey { position: absolute; opacity: .1; will-change: transform; animation: float var(--d) ease-in-out infinite alternate; }
+@keyframes float { from { transform: translateY(0) rotate(-8deg); } to { transform: translateY(-26px) rotate(9deg); } }
+body.in-game .bg-monkey { display: none; }
+body.blind-mode { background: #000; color: #fff; }
+body.blind-mode .bg { opacity: 0; }
+
+.vignette { position: fixed; inset: 0; pointer-events: none; z-index: 40; opacity: 0; transition: opacity .3s ease;
+  box-shadow: inset 0 0 110px rgba(255,71,87,.9); }
+body.blind-mode .vignette { box-shadow: inset 0 0 90px rgba(255,255,255,.75); }
+.vignette.pulse { animation: vig .9s ease-in-out infinite; }
+.vignette.flash { opacity: 1; transition-duration: .04s; animation: none; }
+@keyframes vig { 0%,100% { opacity: .1; } 50% { opacity: .55; } }
+.whiteout { position: fixed; inset: 0; background: #FFF3DC; opacity: 0; pointer-events: none; z-index: 65; }
+#fx-canvas { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 80; }
+#fly-layer { position: fixed; inset: 0; pointer-events: none; z-index: 55; overflow: hidden; }
+.fly { position: absolute; will-change: transform, opacity; }
+
+.ae { display: inline-flex; align-items: center; justify-content: center; line-height: 1; flex-shrink: 0; vertical-align: middle;
+  font-family: 'Apple Color Emoji','Segoe UI Emoji','Noto Color Emoji',sans-serif; }
+.ae img { width: 100%; height: 100%; object-fit: contain; display: block; pointer-events: none; }
+
+/* ---------- Ekranlar: chiqish va kirish birga silliq o'tadi ---------- */
+.app { position: fixed; inset: 0; max-width: 430px; margin: 0 auto; z-index: 10; }
+.screen {
+  position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center;
+  padding: calc(14px + var(--safe-t)) 18px calc(16px + var(--safe-b));
+  overflow-x: hidden; overflow-y: auto; scrollbar-width: none;
+  opacity: 0; visibility: hidden; transform: translate3d(0, 26px, 0) scale(.97);
+  transition: opacity .28s ease, transform .5s var(--out), visibility 0s .3s;
+}
+.screen:not(.active), .pane:not(.active) { pointer-events: none; }
+.screen::-webkit-scrollbar { display: none; }
+.screen.active { opacity: 1; visibility: visible; transform: none; transition-delay: .06s, .06s, 0s; }
+.screen.past { transform: translate3d(0, -26px, 0) scale(.97); }
+
+/* ---------- Tugmalar: bosilganda pastga cho'kadi ---------- */
+.btn {
+  position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 9px;
+  min-height: 54px; padding: 0 22px; border-radius: 16px;
+  background: var(--panel-2); color: var(--text); font-size: 16px; font-weight: 700;
+  box-shadow: 0 5px 0 #20150F; transition: transform .16s var(--out), box-shadow .16s var(--out), opacity .2s ease;
+}
+.btn:active, .btn.busy { transform: translateY(4px); box-shadow: 0 1px 0 #20150F; }
+.btn:disabled { opacity: .5; cursor: default; }
+.btn-primary { width: 100%; min-height: 60px; background: var(--amber); color: #2A1700; font-size: 18px; font-weight: 800; box-shadow: 0 6px 0 var(--amber-deep); }
+.btn-primary:active, .btn-primary.busy { box-shadow: 0 2px 0 var(--amber-deep); }
+.btn-text { min-height: 44px; padding: 0 16px; color: var(--muted); font-size: 15px; display: inline-flex; align-items: center; gap: 8px; transition: transform .2s var(--out), color .2s; }
+.btn-text:active { transform: scale(.95); color: var(--text); }
+.btn.busy > * { opacity: 0; }
+.btn.busy::after { content: ""; position: absolute; width: 22px; height: 22px; border-radius: 50%; border: 3px solid currentColor; border-top-color: transparent; animation: spin .7s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.icon-btn { width: 44px; height: 44px; border-radius: 14px; display: inline-flex; align-items: center; justify-content: center; background: var(--panel); font-size: 20px; flex-shrink: 0; transition: transform .2s var(--spring), background-color .4s; }
+.icon-btn:active { transform: scale(.88); }
+body.blind-mode .icon-btn { background: #000; box-shadow: inset 0 0 0 1.5px #fff; }
+
+/* ---------- Lobbi ---------- */
+.topbar { width: 100%; display: flex; align-items: center; justify-content: space-between; min-height: 44px; flex-shrink: 0; }
+.topbar .right { display: flex; gap: 8px; }
+.net { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
+.net i { width: 8px; height: 8px; border-radius: 50%; background: var(--amber); transition: background-color .3s; }
+.net.online i { background: var(--ok); }
+.net.bad i { background: var(--danger); }
+.hero { width: 100%; margin: auto 0; padding: 12px 0; text-align: center; }
+.wordmark { margin: 0; font-family: var(--display); font-weight: 800; font-size: clamp(42px, 13.4vw, 58px); line-height: 1; letter-spacing: -.045em; }
+.subtitle { margin: 12px 0 0; color: var(--muted); font-size: 15px; font-weight: 500; }
+.relay { position: relative; width: 100%; max-width: 360px; margin: 26px auto 0; aspect-ratio: 360 / 172; }
+.relay svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.relay .rope { fill: none; stroke: #6B4E3C; stroke-width: 5; stroke-linecap: round; }
+.relay-m { position: absolute; z-index: 1; width: 31%; text-align: center; transform: translateX(-50%); }
+.relay-m .face { display: block; height: 66px; will-change: transform; }
+.relay-m b { display: block; margin-top: 8px; font-size: 15px; font-weight: 800; }
+.relay-m small { display: block; font-size: 12.5px; font-weight: 500; color: var(--muted); }
+.packet { position: absolute; left: 0; top: 0; width: 34px; height: 34px; margin: -17px 0 0 -17px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 17px; color: #2A1700; opacity: 0; will-change: transform; }
+.lobby-actions { width: 100%; max-width: 360px; display: flex; flex-direction: column; align-items: center; gap: 16px; flex-shrink: 0; }
+.join-row { width: 100%; display: flex; gap: 10px; }
+.code-wrap { position: relative; flex: 1; display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.code-wrap input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; font-size: 16px; border: 0; user-select: text; -webkit-user-select: text; }
+.code-cell { height: 54px; border-radius: 13px; background: var(--panel); box-shadow: inset 0 0 0 2px var(--line); display: flex; align-items: center; justify-content: center; font-size: 22px; font-weight: 800; transition: box-shadow .2s, background-color .2s; }
+.code-wrap:focus-within .code-cell { outline: none; }
+.code-wrap:focus-within .code-cell.caret { box-shadow: inset 0 0 0 2px var(--amber); }
+.code-cell.full { background: var(--panel-2); }
+.code-cell.ghost { color: #76604F; }
+
+/* ---------- Kutish xonasi ---------- */
+.wait-mid { margin: auto 0; width: 100%; display: flex; flex-direction: column; align-items: center; gap: 24px; padding: 14px 0; }
+.code-box { display: flex; flex-direction: column; align-items: center; gap: 10px; transition: transform .25s var(--spring); }
+.code-box:active { transform: scale(.96); }
+.code-box .digits { display: flex; gap: 8px; }
+.code-box .digits span { width: 60px; height: 74px; border-radius: 16px; background: var(--amber); color: #2A1700; font-family: var(--display); font-weight: 800; font-size: 36px; display: flex; align-items: center; justify-content: center; box-shadow: 0 6px 0 var(--amber-deep); }
+.code-box small { margin-top: 4px; font-size: 14px; font-weight: 500; color: var(--muted); }
+.seats { width: 100%; display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.seat { display: flex; flex-direction: column; align-items: center; padding: 16px 6px 12px; border-radius: 20px; background: var(--panel); box-shadow: inset 0 0 0 2px var(--line); transition: transform .3s var(--spring), background-color .3s ease, box-shadow .3s ease; min-width: 0; }
+.seat:active { transform: scale(.95); }
+.seat .em { filter: grayscale(1); opacity: .55; transition: filter .35s, opacity .35s, transform .5s var(--spring); }
+.seat.taken .em, .seat.mine .em { filter: none; opacity: 1; transform: translateY(-3px) scale(1.1); }
+.seat.taken { box-shadow: inset 0 0 0 2px var(--ok); }
+.seat.mine { background: #4A3014; box-shadow: inset 0 0 0 2.5px var(--amber); }
+.seat b { margin-top: 10px; font-size: 16px; font-weight: 800; }
+.seat small { font-size: 12.5px; font-weight: 500; color: var(--muted); }
+.seat .who { margin-top: 10px; max-width: 100%; padding: 3px 9px; border-radius: 9px; font-size: 13px; font-weight: 700; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; transition: background-color .3s, color .3s; }
+.seat.taken .who { background: var(--ok); color: #04260F; }
+.seat.mine .who { background: var(--amber); color: #2A1700; }
+.wait-actions { width: 100%; max-width: 360px; flex-shrink: 0; display: flex; flex-direction: column; align-items: center; gap: 14px; }
+.wait-actions .btn { width: 100%; }
+.note { margin: 0; min-height: 20px; font-size: 14px; font-weight: 500; color: var(--muted); text-align: center; }
+
+/* ---------- O'yin: yuqori qism ---------- */
+#screen-game { gap: 10px; }
+.hud { width: 100%; display: flex; align-items: center; justify-content: space-between; flex-shrink: 0; }
+.timer { display: flex; font-size: 34px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; transition: color .3s; }
+.timer span { display: inline-block; width: .64em; text-align: center; }
+.timer .col { width: .34em; }
+.timer.warn { color: var(--amber); }
+.timer.crit { color: var(--danger); animation: beat .85s ease-in-out infinite; }
+body.blind-mode .timer { color: #fff; }
+@keyframes beat { 0%,100% { transform: scale(1); } 50% { transform: scale(1.09); } }
+.strikes { width: 62px; display: flex; justify-content: flex-end; gap: 6px; }
+.strike { width: 15px; height: 15px; border-radius: 50%; box-shadow: inset 0 0 0 2px var(--line); transition: transform .4s var(--spring), background-color .2s, box-shadow .2s; }
+.strike.hit { background: var(--danger); box-shadow: none; transform: scale(1.15); }
+body.blind-mode .strike { box-shadow: inset 0 0 0 2px #888; }
+body.blind-mode .strike.hit { background: #fff; }
+.fuse { width: 100%; height: 34px; flex-shrink: 0; overflow: visible; }
+.fuse path { fill: none; stroke-linecap: round; }
+.fuse .ash { stroke: #3E2C22; stroke-width: 3; stroke-dasharray: 1 7; }
+.fuse .cord { stroke: #D9A25F; stroke-width: 6; }
+.fuse .twist { stroke: #8A5A2B; stroke-width: 6; stroke-linecap: butt; }
+.fuse .bomb { fill: #0F0A08; stroke: #6B4E3C; stroke-width: 2; }
+.fuse .spark { fill: #FFD026; animation: flick .16s steps(2) infinite; transform-box: fill-box; transform-origin: center; }
+@keyframes flick { 0% { transform: scale(1) rotate(0); } 50% { transform: scale(1.3) rotate(22deg); } 100% { transform: scale(.85) rotate(45deg); } }
+body.blind-mode .fuse .cord { stroke: #fff; }
+body.blind-mode .fuse .twist, body.blind-mode .fuse .bomb { stroke: #000; }
+body.blind-mode .fuse .bomb { fill: #fff; }
+body.blind-mode .fuse .ash { stroke: #444; }
+body.blind-mode .fuse .spark { fill: #fff; }
+.rounds { width: 100%; display: flex; align-items: center; gap: 5px; flex-shrink: 0; }
+.rounds i { flex: 1; height: 5px; border-radius: 3px; background: var(--panel-2); overflow: hidden; }
+.rounds i::after { content: ""; display: block; height: 100%; border-radius: 3px; background: var(--amber); transform: scaleX(var(--p, 0)); transform-origin: left; transition: transform .5s var(--out); }
+.rounds span { margin-left: 6px; font-size: 13px; font-weight: 700; color: var(--muted); white-space: nowrap; }
+body.blind-mode .rounds i { background: #333; }
+body.blind-mode .rounds i::after { background: #fff; }
+body.blind-mode .rounds span { color: #ccc; }
+
+.tabs { position: relative; display: none; width: 100%; grid-template-columns: repeat(3, 1fr); border-radius: 15px; background: var(--panel); padding: 4px; flex-shrink: 0; }
+.tabs.visible { display: grid; }
+.tabs::before { content: ""; position: absolute; top: 4px; bottom: 4px; left: 4px; width: calc((100% - 8px) / 3); border-radius: 12px; background: var(--amber); transform: translateX(calc(var(--i, 0) * 100%)); transition: transform .42s var(--out), background-color .4s; }
+.tabs button { position: relative; height: 40px; font-size: 14.5px; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 6px; color: var(--muted); transition: color .25s; }
+.tabs button.active { color: #2A1700; }
+body.blind-mode .tabs { background: #000; box-shadow: inset 0 0 0 1.5px #666; }
+body.blind-mode .tabs::before { background: #fff; }
+body.blind-mode .tabs button.active { color: #000; }
+
+/* ---------- Rol sahnalari ---------- */
+.stage { position: relative; flex: 1; width: 100%; min-height: 352px; }
+.pane { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: space-evenly; gap: 12px; opacity: 0; visibility: hidden; transform: translate3d(36px, 0, 0); transition: opacity .22s ease, transform .45s var(--out), visibility 0s .25s; }
+.pane.left { transform: translate3d(-36px, 0, 0); }
+.pane.active { opacity: 1; visibility: inherit; transform: none; transition-delay: 0s; }
+.tip { margin: 0; font-size: 18px; font-weight: 700; text-align: center; }
+
+/* Soqov */
+.seq { position: relative; display: flex; justify-content: center; align-items: center; gap: 22px; padding: 14px 0; }
+.seq::before { content: ""; position: absolute; left: 30px; right: 30px; top: 50%; height: 5px; margin-top: -2.5px; border-radius: 3px; background: var(--line); }
+.seq-item { position: relative; width: 58px; height: 58px; border-radius: 50%; background: var(--panel); box-shadow: 0 0 0 3px var(--line); display: flex; align-items: center; justify-content: center; transition: transform .5s var(--spring), box-shadow .3s; }
+.seq-item .ae { transition: opacity .3s; }
+.seq-item.curr { transform: scale(1.24); box-shadow: 0 0 0 4px var(--amber); }
+.seq-item.done { transform: scale(.82); box-shadow: 0 0 0 4px var(--ok); }
+.seq-item.done .ae { opacity: .25; }
+.seq-item::after { content: ""; position: absolute; width: 13px; height: 23px; border: solid var(--ok); border-width: 0 5px 5px 0; border-radius: 2px; transform: translateY(-3px) rotate(45deg) scale(0); transition: transform .4s var(--spring); }
+.seq-item.done::after { transform: translateY(-3px) rotate(45deg) scale(1); }
+.keys { width: 100%; display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px 10px; }
+.key { height: 74px; border-radius: 20px; background: var(--panel-2); box-shadow: 0 6px 0 #20150F; display: flex; align-items: center; justify-content: center; transition: transform .16s var(--out), box-shadow .16s var(--out); }
+.key.aux { height: 52px; border-radius: 16px; background: var(--panel); }
+.key:active { transform: translateY(5px); box-shadow: 0 1px 0 #20150F; }
+
+/* Kar */
+.spot { width: 100%; text-align: center; }
+.spot-main { height: 104px; display: flex; align-items: center; justify-content: center; }
+.waiting { display: flex; gap: 9px; }
+.waiting i { width: 12px; height: 12px; border-radius: 50%; background: var(--line); animation: hop 1.2s ease-in-out infinite; }
+.waiting i:nth-child(2) { animation-delay: .14s; } .waiting i:nth-child(3) { animation-delay: .28s; }
+@keyframes hop { 0%,60%,100% { transform: none; } 30% { transform: translateY(-11px); } }
+.spot-hist { height: 30px; display: flex; justify-content: center; align-items: center; gap: 9px; }
+.spot-hist .ae { opacity: .55; }
+.legend { width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.leg { position: relative; height: 78px; border-radius: 20px; background: var(--panel); box-shadow: inset 0 0 0 2px var(--line); display: flex; align-items: center; justify-content: center; gap: 16px; transition: transform .45s var(--spring), box-shadow .25s, background-color .25s, opacity .35s; }
+.leg b { font-family: var(--display); font-size: 34px; line-height: 1; }
+.leg.glow { transform: scale(1.05); background: #4A3014; box-shadow: inset 0 0 0 3px var(--amber); z-index: 1; }
+.leg.cut { opacity: .32; }
+.leg::after { content: ""; position: absolute; left: 18%; right: 18%; height: 4px; border-radius: 2px; background: var(--text); transform: scaleX(0); transform-origin: left; transition: transform .4s var(--out); }
+.leg.cut::after { transform: scaleX(1); }
+
+/* Ko'r */
+.wires { width: 100%; flex: 1; min-height: 170px; max-height: 330px; }
+.wires svg { width: 100%; height: 100%; display: block; overflow: visible; }
+.wires path { fill: none; }
+.wires .o { stroke: #fff; stroke-width: 13; }
+.wires .n { stroke: #000; stroke-width: 8.5; }
+.wire { cursor: pointer; }
+.wire .hit { stroke: transparent; stroke-width: 58; pointer-events: visibleStroke; }
+.wire .half { visibility: hidden; transform-box: view-box; transition: transform .7s var(--spring), opacity .7s; }
+.wire.cut { cursor: default; }
+.wire.cut .whole { visibility: hidden; }
+.wire.cut .half { visibility: inherit; opacity: .5; }
+.wire.cut .top { transform: rotate(var(--a)); }
+.wire.cut .bot { transform: rotate(var(--b)); }
+.nums { width: 100%; display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+.num { height: 70px; border-radius: 18px; background: #000; color: #fff; box-shadow: inset 0 0 0 2.5px #fff; font-family: var(--display); font-size: 27px; font-weight: 800; transition: transform .16s var(--out), background-color .12s, color .12s, opacity .4s; }
+.num:active { transform: scale(.92); background: #fff; color: #000; }
+.num:disabled { opacity: .22; transform: scale(.9); background: #000; color: #fff; cursor: default; }
+.dots { display: flex; gap: 10px; height: 14px; }
+.dots i { width: 14px; height: 14px; border-radius: 50%; box-shadow: inset 0 0 0 2px #888; transition: transform .4s var(--spring), background-color .25s, box-shadow .25s; }
+.dots i.done { background: #fff; box-shadow: none; }
+.dots i.curr { transform: scale(1.25); box-shadow: inset 0 0 0 3px #fff; }
+.hint { margin: 0; min-height: 20px; font-size: 14px; font-weight: 500; color: var(--muted); text-align: center; flex-shrink: 0; }
+.hint.alert { color: var(--amber); font-weight: 700; }
+body.blind-mode .hint { color: #bbb; }
+
+/* ---------- Banner, oynalar, xabar ---------- */
+.banner { position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; text-align: center; padding: 24px; background: rgba(28,19,16,.97); opacity: 0; visibility: hidden; transition: opacity .28s ease, visibility 0s .28s; }
+.banner.show { opacity: 1; visibility: visible; transition-delay: 0s; }
+body.blind-mode .banner { background: rgba(0,0,0,.95); }
+.banner > * { transform: translateY(26px) scale(.86); opacity: 0; transition: transform .3s ease, opacity .2s; }
+.banner.show > * { transform: none; opacity: 1; transition: transform .6s var(--spring), opacity .25s; }
+.banner.show > :nth-child(2) { transition-delay: .08s; } .banner.show > :nth-child(3) { transition-delay: .16s; }
+.banner h2 { margin: 0; font-family: var(--display); font-size: 34px; font-weight: 800; letter-spacing: -.03em; line-height: 1.1; }
+.banner p { margin: 0; font-size: 17px; font-weight: 500; }
+.overlay { position: fixed; inset: 0; z-index: 70; display: flex; align-items: flex-end; justify-content: center; background: rgba(12,7,5,.72); opacity: 0; visibility: hidden; transition: opacity .3s ease, visibility 0s .4s; }
+.overlay.show { opacity: 1; visibility: visible; transition-delay: 0s; }
+.sheet { width: 100%; max-width: 430px; padding: 34px 22px calc(18px + var(--safe-b)); border-radius: 30px 30px 0 0; background: var(--panel); color: var(--text); display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; transform: translateY(100%); transition: transform .5s var(--out); }
+.overlay.show .sheet { transform: none; }
+.overlay.show .sheet .big { animation: bigIn .7s .15s var(--spring) both; }
+@keyframes bigIn { from { transform: scale(0) rotate(-40deg); } }
+.sheet h2 { margin: 0; font-family: var(--display); font-size: 27px; font-weight: 800; letter-spacing: -.03em; line-height: 1.15; }
+.sheet p { margin: 0; font-size: 16px; font-weight: 500; color: var(--muted); line-height: 1.45; }
+.sheet .btn { margin-top: 12px; }
+.field { width: 100%; height: 52px; padding: 0 14px; border-radius: 14px; border: 2px solid var(--line); background: var(--bg); color: var(--text); font: 500 16px var(--ui); outline: none; user-select: text; -webkit-user-select: text; }
+.field:focus { border-color: var(--amber); }
+.toast { position: fixed; left: 50%; top: calc(66px + var(--safe-t)); z-index: 90; width: max-content; max-width: min(88vw, 380px); padding: 13px 18px; border-radius: 16px; background: var(--text); color: #2A1700; font-size: 15px; font-weight: 700; line-height: 1.35; text-align: center; opacity: 0; visibility: hidden; transform: translate(-50%, -24px) scale(.94); transition: opacity .2s, transform .4s var(--spring), visibility 0s .3s; pointer-events: none; }
+.toast.show { opacity: 1; visibility: visible; transform: translate(-50%, 0); transition-delay: 0s; }
+
+@media (max-height: 700px) {
+  .relay { margin-top: 16px; }
+  .lobby-actions { gap: 12px; }
+  .wait-mid { gap: 16px; }
+  .code-box .digits span { width: 52px; height: 62px; font-size: 30px; }
+  .key { height: 62px; } .key.aux { height: 46px; }
+  .leg { height: 64px; } .spot-main { height: 86px; }
+  .num { height: 60px; }
+  #screen-game { gap: 7px; }
+  .fuse { height: 28px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; transition-delay: 0s !important; }
+}
+</style>
+</head>
+<body>
+<div class="bg" id="bg" aria-hidden="true"></div>
+<div class="vignette" id="vignette"></div>
+<div class="whiteout" id="whiteout"></div>
+<canvas id="fx-canvas"></canvas>
+<div id="fly-layer"></div>
+
+<main class="app" id="app">
+
+  <!-- 1. LOBBI -->
+  <section class="screen active" id="screen-lobby">
+    <div class="topbar">
+      <span class="net" data-net><i></i><span></span></span>
+      <span class="right">
+        <button class="icon-btn" id="btn-settings" aria-label="Firebase sozlamasi" hidden></button>
+        <button class="icon-btn" id="btn-sound" aria-label="Ovoz"></button>
+      </span>
+    </div>
+    <div class="hero">
+      <h1 class="wordmark">SAPYOR</h1>
+      <p class="subtitle">Uch maymun, bitta bomba, 5 raund</p>
+      <div class="relay" id="relay">
+        <svg viewBox="0 0 360 172" aria-hidden="true">
+          <path class="rope" id="rope1" d="M60 44 C95 92, 145 92, 180 44" />
+          <path class="rope" id="rope2" d="M180 44 C215 92, 265 92, 300 44" />
+        </svg>
+        <div class="relay-m" style="left:16.6%"><span class="face" data-em="mute" data-sz="66"></span><b>Soqov</b><small>rang yuboradi</small></div>
+        <div class="relay-m" style="left:50%"><span class="face" data-em="deaf" data-sz="66"></span><b>Kar</b><small>raqam aytadi</small></div>
+        <div class="relay-m" style="left:83.4%"><span class="face" data-em="blind" data-sz="66"></span><b>Ko‘r</b><small>simni kesadi</small></div>
+        <span class="packet" id="packet"></span>
+      </div>
+    </div>
+    <div class="lobby-actions">
+      <button class="btn btn-primary" id="btn-create"><span data-em="bomb" data-sz="24"></span><span>Yangi xona</span></button>
+      <div class="join-row">
+        <label class="code-wrap" id="code-wrap">
+          <span class="code-cell"></span><span class="code-cell"></span><span class="code-cell"></span><span class="code-cell"></span>
+          <input id="input-code" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" aria-label="4 xonali xona kodi" />
+        </label>
+        <button class="btn" id="btn-join"><span>Kirish</span></button>
+      </div>
+      <button class="btn-text" id="btn-sinov">Bitta telefonda sinab ko‘rish</button>
+    </div>
+  </section>
+
+  <!-- 2. KUTISH XONASI -->
+  <section class="screen" id="screen-wait">
+    <div class="topbar">
+      <button class="icon-btn" id="btn-wait-leave" aria-label="Chiqish">←</button>
+      <span class="net" data-net><i></i><span></span></span>
+    </div>
+    <div class="wait-mid">
+      <button class="code-box" id="code-copy">
+        <span class="digits" id="wait-code"></span>
+        <small>Kodni nusxalash uchun bosing</small>
+      </button>
+      <div class="seats">
+        <button class="seat" data-role="mute"><span class="em" data-em="mute" data-sz="50"></span><b>Soqov</b><small>rang yuboradi</small><span class="who"></span></button>
+        <button class="seat" data-role="deaf"><span class="em" data-em="deaf" data-sz="50"></span><b>Kar</b><small>raqam aytadi</small><span class="who"></span></button>
+        <button class="seat" data-role="blind"><span class="em" data-em="blind" data-sz="50"></span><b>Ko‘r</b><small>simni kesadi</small><span class="who"></span></button>
+      </div>
+      <p class="note" id="wait-note"></p>
+    </div>
+    <div class="wait-actions">
+      <button class="btn" id="btn-share"><span data-em="share" data-sz="20"></span><span>Do‘st chaqirish</span></button>
+      <button class="btn btn-primary" id="btn-start"><span>Boshlash</span></button>
+    </div>
+  </section>
+
+  <!-- 3. O'YIN -->
+  <section class="screen" id="screen-game">
+    <header class="hud">
+      <button class="icon-btn" id="btn-game-leave" aria-label="Chiqish" style="margin-right:18px">←</button>
+      <div class="timer" id="timer" role="timer"><span>0</span><span>0</span><span class="col">:</span><span>0</span><span>0</span></div>
+      <div class="strikes" id="strikes" aria-label="Xatolar"><i class="strike"></i><i class="strike"></i><i class="strike"></i></div>
+    </header>
+    <svg class="fuse" viewBox="0 0 360 34" aria-hidden="true">
+      <path class="ash" d="M30 17 C70 2, 100 32, 140 17 S210 2, 250 17 S320 32, 350 15" />
+      <path class="cord" id="fuse-cord" d="M30 17 C70 2, 100 32, 140 17 S210 2, 250 17 S320 32, 350 15" />
+      <path class="twist" id="fuse-twist" d="M30 17 C70 2, 100 32, 140 17 S210 2, 250 17 S320 32, 350 15" />
+      <circle class="bomb" cx="17" cy="17" r="15" />
+      <g id="fuse-spark"><path class="spark" d="M0-13 3-4 12-6 5 1 10 10 1 5-6 12-4 3-13 1-5-3-9-11Z" /></g>
+    </svg>
+    <div class="rounds" id="rounds"></div>
+    <nav class="tabs" id="tabs" aria-label="Rolni almashtirish">
+      <button data-switch="mute"><span data-em="mute" data-sz="20"></span>Soqov</button>
+      <button data-switch="deaf"><span data-em="deaf" data-sz="20"></span>Kar</button>
+      <button data-switch="blind"><span data-em="blind" data-sz="20"></span>Ko‘r</button>
+    </nav>
+    <div class="stage">
+      <div class="pane" id="pane-mute">
+        <p class="tip" id="mute-tip"></p>
+        <div class="seq" id="seq"></div>
+        <div class="keys" id="keys"></div>
+      </div>
+      <div class="pane" id="pane-deaf">
+        <div class="spot"><div class="spot-main" id="spot-main"></div><div class="spot-hist" id="spot-hist"></div></div>
+        <p class="tip">Shu rangning raqamini ayting</p>
+        <div class="legend" id="legend"></div>
+      </div>
+      <div class="pane" id="pane-blind">
+        <div class="dots" id="dots"></div>
+        <div class="wires" id="wires"></div>
+        <div class="nums" id="nums"></div>
+      </div>
+    </div>
+    <p class="hint" id="hint"></p>
+  </section>
+</main>
+
+<div class="banner" id="banner"><span id="bn-em"></span><h2 id="bn-title"></h2><p id="bn-sub"></p></div>
+
+<div class="overlay" id="overlay-end">
+  <div class="sheet">
+    <span class="big" id="end-emoji"></span>
+    <h2 id="end-title"></h2>
+    <p id="end-sub"></p>
+    <button class="btn btn-primary" id="btn-replay"><span>Yana o‘ynash</span></button>
+    <button class="btn-text" id="btn-end-home">Bosh sahifa</button>
+  </div>
+</div>
+
+<div class="overlay" id="overlay-settings">
+  <div class="sheet">
+    <h2>Online ulanish</h2>
+    <p>Do‘stlar har xil telefonda o‘ynashi uchun Firebase Realtime Database manzilini kiriting. Bo‘sh qolsa, o‘yin faqat shu qurilmada ishlaydi.</p>
+    <input class="field" id="input-fb-url" type="url" placeholder="https://...firebasedatabase.app" />
+    <button class="btn btn-primary" id="btn-fb-save"><span>Saqlash</span></button>
+    <button class="btn-text" id="btn-fb-close">Yopish</button>
+  </div>
+</div>
+<div class="toast" id="toast" role="status"></div>
+<script>
+"use strict";
+/* =====================================================================
+   1. SOZLAMALAR: faqat shu yerni o'zgartirasiz
+   ===================================================================== */
+const CONFIG = {
+  FIREBASE_DB_URL: "https://asom-ba9d7-default-rtdb.europe-west1.firebasedatabase.app",
+
+  // MUHIM: bot username (@ belgisiz) va BotFather'dagi /newapp short name.
+  // To'ldirilsa, do'stga yuborilgan havola o'yinni Telegram ICHIDA ochadi.
+  BOT_USERNAME: "",
+  APP_SHORT_NAME: "play",
+
+  // Har raund: nechta sim va necha soniya
+  ROUNDS: [
+    { count: 1, sec: 30 },
+    { count: 2, sec: 35 },
+    { count: 3, sec: 40 },
+    { count: 4, sec: 45 },
+    { count: 4, sec: 28 }
+  ],
+  MAX_STRIKES: 3
+};
+const INTRO_MS = 2600;      // birinchi raund oldidan rol ko'rsatiladi
+const ROUND_GAP_MS = 1400;  // keyingi raundlar oldidan banner
+const HEARTBEAT_MS = 12000; // "men shu yerdaman" signali
+const STALE_MS = 75000;     // shuncha vaqt jim tursa, joyi bo'sh hisoblanadi
+
+const $ = id => document.getElementById(id);
+const ROLES = ["mute", "deaf", "blind"];
+const ROLE_NAME = { mute: "Soqov", deaf: "Kar", blind: "Ko‘r" };
+const ROLE_TIP = {
+  mute: "Gapirmang. Rangni emoji bilan yuboring",
+  deaf: "Kelgan rangning raqamini ovozda ayting",
+  blind: "Eshitgan raqamingizni kesing"
+};
+const COLORS = ["red", "blue", "yellow", "green"];
+const COLOR_HEX = { red: "#FF4B55", blue: "#3D94FF", yellow: "#FFD026", green: "#2BD67B" };
+const COLOR_UZ = { red: "Qizil", blue: "Ko‘k", yellow: "Sariq", green: "Yashil", ok: "Ha", no: "Yo‘q", warn: "Diqqat", wait: "Tushunmadim" };
+const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/* Ba'zi WebView'larda xotira yopiq bo'ladi: o'yin baribir ishlayveradi */
+function makeStore(kind) {
+  const mem = {};
+  return {
+    get(k) { try { return window[kind].getItem(k); } catch (_) { return k in mem ? mem[k] : null; } },
+    set(k, v) { mem[k] = v; try { window[kind].setItem(k, v); } catch (_) {} },
+    del(k) { delete mem[k]; try { window[kind].removeItem(k); } catch (_) {} }
+  };
+}
+const local = makeStore("localStorage");
+const session = makeStore("sessionStorage");
+
+/* =====================================================================
+   2. TELEGRAM
+   ===================================================================== */
+const tg = window.Telegram?.WebApp || null;
+const inTelegram = !!(tg && tg.initData);
+const tgCall = (name, ...args) => { try { if (typeof tg?.[name] === "function") tg[name](...args); } catch (_) {} };
+tgCall("ready");
+tgCall("expand");
+tgCall("setHeaderColor", "#1C1310");
+tgCall("setBackgroundColor", "#1C1310");
+tgCall("disableVerticalSwipes"); // pastga surganda o'yin yopilib ketmaydi
+try { tg?.BackButton?.onClick(() => leaveToLobby()); } catch (_) {}
+
+function haptic(type = "light") {
+  try {
+    const h = tg?.HapticFeedback;
+    if (!h) return;
+    if (["success", "error", "warning"].includes(type)) h.notificationOccurred(type);
+    else h.impactOccurred(type);
+  } catch (_) {}
+}
+
+let wakeLock = null;
+async function requestWakeLock() {
+  try {
+    if (!("wakeLock" in navigator) || wakeLock) return;
+    wakeLock = await navigator.wakeLock.request("screen");
+    wakeLock.addEventListener("release", () => { wakeLock = null; });
+  } catch (_) {}
+}
+
+const randId = () => Math.random().toString(36).slice(2, 9);
+/* ID = akkaunt + qurilma. Bitta akkaunt bilan ikki qurilmadan kirilsa ham
+   ular ikki alohida o'yinchi bo'ladi. */
+const MY_ID = (() => {
+  const user = tg?.initDataUnsafe?.user?.id;
+  const store = user ? local : session;
+  let dev = store.get("sapyor_dev");
+  if (!dev) { dev = randId(); store.set("sapyor_dev", dev); }
+  return (user ? "tg" + user : "web") + "_" + dev;
+})();
+const MY_NAME = (() => {
+  const n = tg?.initDataUnsafe?.user?.first_name;
+  if (n) return n.slice(0, 14);
+  let s = session.get("sapyor_name");
+  if (!s) { s = "O‘yinchi " + Math.floor(10 + Math.random() * 90); session.set("sapyor_name", s); }
+  return s;
+})();
+
+/* =====================================================================
+   3. EMOJI (Apple uslubi, internet bo'lmasa tizim emojisi)
+   ===================================================================== */
+const EMOJIS = {
+  blind: ["🙈", "1f648"], deaf: ["🙉", "1f649"], mute: ["🙊", "1f64a"],
+  red: ["🔴", "1f534"], blue: ["🔵", "1f535"], yellow: ["🟡", "1f7e1"], green: ["🟢", "1f7e2"],
+  bomb: ["💣", "1f4a3"], boom: ["💥", "1f4a5"], cut: ["✂️", "2702-fe0f"],
+  ok: ["✅", "2705"], no: ["❌", "274c"], warn: ["⚠️", "26a0-fe0f"], wait: ["❓", "2753"],
+  party: ["🎉", "1f389"], muted: ["🔇", "1f507"], sound: ["🔊", "1f50a"], gear: ["⚙️", "2699-fe0f"], share: ["📤", "1f4e4"]
+};
+const APPLE_CDN = "https://cdn.jsdelivr.net/npm/emoji-datasource-apple@15.1.2/img/apple/64/";
+const nativeApple = /iPhone|iPad|Macintosh/.test(navigator.userAgent);
+const badEmoji = new Set();
+function ae(key, size = 28) {
+  const [ch, hex] = EMOJIS[key] || [key, ""];
+  const box = `width:${size}px;height:${size}px;font-size:${Math.round(size * 0.86)}px`;
+  const inner = (nativeApple || badEmoji.has(key)) ? ch : `<img src="${APPLE_CDN}${hex}.png" alt="${ch}" draggable="false" onerror="aeFail(this,'${key}')">`;
+  return `<span class="ae" style="${box}">${inner}</span>`;
+}
+window.aeFail = (img, key) => { badEmoji.add(key); img.replaceWith(EMOJIS[key][0]); };
+
+/* =====================================================================
+   4. OVOZ (Kar o'yinda hech narsa eshitmaydi)
+   ===================================================================== */
+let audioCtx = null;
+let soundOn = local.get("sapyor_sound") !== "0";
+function audio() {
+  if (!soundOn || (state.screen === "game" && activeRole() === "deaf")) return null;
+  try {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === "suspended") audioCtx.resume().catch(() => {});
+  } catch (_) { return null; }
+  return audioCtx;
+}
+function tone(freq, dur = .08, type = "sine", vol = .09, to = null, delay = 0) {
+  const c = audio();
+  if (!c) return;
+  const t = c.currentTime + delay, o = c.createOscillator(), g = c.createGain();
+  o.type = type;
+  o.frequency.setValueAtTime(freq, t);
+  if (to) o.frequency.exponentialRampToValueAtTime(to, t + dur);
+  g.gain.setValueAtTime(.0001, t);
+  g.gain.linearRampToValueAtTime(vol, t + .01);
+  g.gain.exponentialRampToValueAtTime(.0001, t + dur);
+  o.connect(g).connect(c.destination);
+  o.start(t); o.stop(t + dur + .02);
+}
+const sfx = {
+  click: () => tone(520, .05, "triangle", .06, 380),
+  tick: u => tone(u ? 980 : 620, .04, "square", u ? .04 : .018),
+  emoji: () => tone(660, .09, "sine", .07, 980),
+  snip: () => { tone(1200, .05, "sawtooth", .07, 260); tone(880, .12, "triangle", .08, 1320, .06); },
+  strike: () => { tone(170, .24, "sawtooth", .12, 95); tone(140, .28, "sawtooth", .12, 80, .09); },
+  round: () => [523, 659, 784].forEach((f, i) => tone(f, .18, "triangle", .09, null, i * .085)),
+  win: () => [523, 659, 784, 1046].forEach((f, i) => tone(f, .28, "triangle", .1, null, i * .105)),
+  boom() {
+    const c = audio();
+    if (!c) return;
+    const n = Math.floor(c.sampleRate * .8), buf = c.createBuffer(1, n, c.sampleRate), d = buf.getChannelData(0);
+    for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (n * .28));
+    const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
+    s.buffer = buf; f.type = "lowpass"; f.frequency.value = 380; g.gain.value = .5;
+    s.connect(f).connect(g).connect(c.destination); s.start();
+  }
+};
+
+/* =====================================================================
+   5. EFFEKTLAR
+   ===================================================================== */
+const fx = { cv: $("fx-canvas"), parts: [], on: false, last: 0 };
+fx.ctx = fx.cv.getContext("2d");
+function resizeFx() {
+  const d = Math.min(window.devicePixelRatio || 1, 2);
+  fx.cv.width = innerWidth * d; fx.cv.height = innerHeight * d;
+  fx.ctx.setTransform(d, 0, 0, d, 0, 0);
+}
+resizeFx();
+addEventListener("resize", resizeFx);
+function burst(x, y, colors, count, power, paper = false) {
+  if (calm) return;
+  for (let i = 0; i < count; i++) {
+    const a = Math.random() * Math.PI * 2, s = power * (.25 + Math.random() * .75);
+    fx.parts.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - power * .35, r: paper ? 4 + Math.random() * 4 : 1.5 + Math.random() * 3.5,
+      c: colors[i % colors.length], life: 1, decay: paper ? .008 + Math.random() * .006 : .02 + Math.random() * .025, g: paper ? .12 : .2, paper, rot: Math.random() * 6, vr: (Math.random() - .5) * .35 });
+  }
+  if (!fx.on) { fx.on = true; fx.last = performance.now(); requestAnimationFrame(fxTick); }
+}
+function fxTick(now) {
+  const k = Math.min((now - fx.last) / 16.7, 3), c = fx.ctx; // 60 va 120 Hz da bir xil tezlik
+  fx.last = now;
+  c.clearRect(0, 0, innerWidth, innerHeight);
+  fx.parts = fx.parts.filter(p => (p.life -= p.decay * k) > 0);
+  for (const p of fx.parts) {
+    p.vy += p.g * k; if (p.paper) { p.vx *= Math.pow(.97, k); p.vy *= Math.pow(.97, k); }
+    p.x += p.vx * k; p.y += p.vy * k; p.rot += p.vr * k;
+    c.globalAlpha = Math.min(1, p.life * 2); c.fillStyle = p.c;
+    if (p.paper) { c.save(); c.translate(p.x, p.y); c.rotate(p.rot); c.scale(1, Math.cos(p.rot * 2)); c.fillRect(-p.r, -p.r * .6, p.r * 2, p.r * 1.2); c.restore(); }
+    else { c.beginPath(); c.arc(p.x, p.y, p.r * p.life, 0, 7); c.fill(); }
+  }
+  c.globalAlpha = 1;
+  if (fx.parts.length) requestAnimationFrame(fxTick); else fx.on = false;
+}
+const anim = (el, frames, opt) => { if (!calm && el?.animate) return el.animate(frames, opt); };
+const SPRING = "cubic-bezier(0.34, 1.56, 0.64, 1)", OUT = "cubic-bezier(0.22, 1, 0.36, 1)";
+const pop = (el, s = 1.18) => anim(el, [{ transform: "scale(1)" }, { transform: `scale(${s})` }, { transform: "scale(1)" }], { duration: 380, easing: OUT });
+
+function flyEmoji(key, x, y) {
+  const el = document.createElement("div");
+  el.className = "fly";
+  el.style.cssText = `left:${x - 22}px;top:${y - 22}px`;
+  el.innerHTML = ae(key, 44);
+  $("fly-layer").appendChild(el);
+  const dx = (Math.random() * 60 - 30), r = Math.random() * 40 - 20;
+  const a = anim(el, [
+    { transform: "translate(0,0) scale(.8)", opacity: 1 },
+    { transform: `translate(${dx * .4}px,-150px) scale(1.5) rotate(${r}deg)`, opacity: 1, offset: .45, easing: "ease-in" },
+    { transform: `translate(${dx}px,${-y - 60}px) scale(.6) rotate(${-r}deg)`, opacity: 0 }
+  ], { duration: 850, easing: OUT });
+  if (a) a.onfinish = () => el.remove(); else el.remove();
+}
+function shake() {
+  const v = $("vignette");
+  v.classList.add("flash");
+  setTimeout(() => v.classList.remove("flash"), 200);
+  anim($("app"), [0, -9, 8, -7, 5, -3, 0].map(x => ({ transform: `translate3d(${x}px,0,0)` })), { duration: 420, easing: "ease-out" });
+}
+
+/* =====================================================================
+   6. TARMOQ
+   server  = Firebase'dagi oxirgi holat
+   pending = hali tasdiqlanmagan o'z yozuvlarimiz (ekranda darhol ko'rinadi)
+   Jonli oqim (SSE) uzilsa, avtomatik so'rovga (polling) o'tadi.
+   ===================================================================== */
+const clone = v => JSON.parse(JSON.stringify(v));
+function fbUrl() {
+  // Koddagi manzil doim ustun. Ilgari telefonda saqlanib qolgan eski manzil
+  // o'yinchilarni boshqa-boshqa bazaga ulab, "Xona topilmadi" berardi.
+  const raw = (CONFIG.FIREBASE_DB_URL || local.get("sapyor_fb_url") || "").trim();
+  return raw.startsWith("https://") ? raw.replace(/\/+$/, "") : "";
+}
+function setAt(root, path, val) {
+  const parts = String(path).split("/").filter(Boolean);
+  if (!parts.length) return val == null ? null : clone(val);
+  const base = root && typeof root === "object" ? clone(root) : {};
+  let cur = base;
+  for (const k of parts.slice(0, -1)) {
+    if (!cur[k] || typeof cur[k] !== "object") cur[k] = {};
+    cur = cur[k];
+  }
+  const last = parts[parts.length - 1];
+  if (val == null) delete cur[last]; else cur[last] = clone(val);
+  return base;
+}
+const applyFields = (root, fields, at = "") => Object.keys(fields).reduce((r, k) => setAt(r, at + "/" + k, fields[k]), root);
+const asList = v => Array.isArray(v) ? v.filter(x => x != null) : v && typeof v === "object" ? Object.values(v) : [];
+
+/* Firebase bo'sh massiv va null'larni o'chirib yuboradi: ularni tiklaymiz */
+function normalize(r) {
+  if (!r || typeof r !== "object" || !r.status) return null;
+  const roles = {};
+  for (const k of ROLES) if (r.roles?.[k]?.id) roles[k] = r.roles[k];
+  return { ...r, roles, strikes: r.strikes || 0, round: r.round || 1, step: r.step || 0,
+    wireColors: asList(r.wireColors), sequence: asList(r.sequence), cutWires: asList(r.cutWires) };
+}
+
+async function api(method, path, body) {
+  const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 9000);
+  try {
+    const res = await fetch(`${fbUrl()}/rooms/${path}.json`, {
+      method, signal: ctl.signal, cache: "no-store",
+      body: body === undefined ? undefined : JSON.stringify(body)
+    });
+    if (!res.ok) throw new Error(String(res.status));
+    return await res.json();
+  } finally { clearTimeout(timer); }
+}
+async function apiRetry(...args) {
+  for (let i = 0; ; i++) {
+    try { return await api(...args); }
+    catch (e) {
+      if (/^4\d\d$/.test(e.message) || i >= 2) throw e;
+      await new Promise(r => setTimeout(r, 500 * (i + 1)));
+    }
+  }
+}
+function errorText(e) {
+  if (e.message === "401" || e.message === "403") return "Firebase ruxsat bermadi. Database → Rules bo‘limini tekshiring";
+  if (e.message === "404" || e.message === "423") return "Firebase bazasi topilmadi yoki o‘chirilgan";
+  return "Internet sekin yoki yo‘q. Qayta urinib ko‘ring";
+}
+
+/* Telefonlar soati har xil bo'ladi. Vaqtni server soatiga moslaymiz,
+   aks holda birida taymer darrov tugab, bomba portlab ketadi. */
+let clockOffset = 0, clockJob = null;
+const now = () => Date.now() + clockOffset;
+function syncClock() {
+  if (!fbUrl()) return Promise.resolve();
+  return clockJob ||= (async () => {
+    try {
+      const path = `_clock/${MY_ID}`, t0 = Date.now();
+      let v = await api("PUT", path, { ".sv": "timestamp" });
+      const t1 = Date.now();
+      if (typeof v !== "number") v = await api("GET", path);
+      if (typeof v !== "number") throw 0;
+      clockOffset = v - (t0 + t1) / 2;
+    } catch (_) { clockJob = null; } // keyingi safar qayta urinadi
+  })();
+}
+
+const net = { id: null, es: null, bc: null, server: null, pending: [], chain: Promise.resolve(), lastEvent: 0, loop: 0, polling: false, reopenAt: 0 };
+
+function emitRoom() {
+  if (!net.id) return;
+  const raw = net.pending.reduce((r, p) => applyFields(r, p), net.server);
+  const room = normalize(raw);
+  if (room) onRoomUpdate(room);
+  else if (state.room) { toast("Xona yopildi"); goLobby(); }
+}
+function closeRoom() {
+  net.es?.close(); net.bc?.close(); clearInterval(net.loop);
+  Object.assign(net, { id: null, es: null, bc: null, server: null, pending: [], chain: Promise.resolve(), lastEvent: 0, polling: false });
+}
+function openRoom(id, initial) {
+  closeRoom();
+  net.id = id; net.server = initial;
+  if (fbUrl()) {
+    openStream();
+    net.loop = setInterval(netLoop, 1200);
+  } else if ("BroadcastChannel" in window) {
+    net.bc = new BroadcastChannel("sapyor_" + id);
+    net.bc.onmessage = e => { net.server = e.data; emitRoom(); };
+  }
+  emitRoom();
+}
+function openStream() {
+  net.es?.close();
+  net.reopenAt = Date.now() + 8000;
+  const id = net.id;
+  let es;
+  try { es = net.es = new EventSource(`${fbUrl()}/rooms/${id}.json`); } catch (_) { return; }
+  const alive = () => { if (net.es === es) { net.lastEvent = Date.now(); setNet("online"); } };
+  const on = (type, fn) => es.addEventListener(type, e => {
+    if (net.es !== es) return;
+    alive();
+    try { fn(JSON.parse(e.data)); } catch (err) { console.error(err); }
+  });
+  on("put", p => { net.server = setAt(net.server, p.path, p.data); emitRoom(); });
+  on("patch", p => { net.server = applyFields(net.server, p.data, p.path); emitRoom(); });
+  on("keep-alive", () => {});
+  es.onerror = () => { if (net.es === es) net.lastEvent = 0; };
+}
+async function netLoop() {
+  if (Date.now() - net.lastEvent < 45000) return; // SSE jonli (Firebase har 30 s signal beradi)
+  if (net.es?.readyState === 2 && Date.now() > net.reopenAt) openStream();
+  if (net.polling) return;
+  net.polling = true;
+  await refreshRoom();
+  net.polling = false;
+}
+async function refreshRoom() {
+  const id = net.id;
+  if (!id || !fbUrl()) return;
+  try {
+    const data = await api("GET", id);
+    if (net.id !== id) return;
+    net.server = data; setNet("online"); emitRoom();
+  } catch (_) { if (net.id === id) setNet("bad"); }
+}
+
+/* Faqat o'zgargan maydonlarni yozadi, shuning uchun bir vaqtda kirgan
+   o'yinchilar bir-birining yozuvini o'chirib yubormaydi. */
+function writeRoom(fields, quiet = false) {
+  if (state.sinov) { onRoomUpdate(normalize(applyFields(state.room, fields))); return Promise.resolve(true); }
+  const id = net.id;
+  if (!id) return Promise.resolve(false);
+  if (!fbUrl()) {
+    net.server = applyFields(net.server, fields);
+    local.set("sapyor_room_" + id, JSON.stringify(net.server));
+    net.bc?.postMessage(net.server);
+    emitRoom();
+    return Promise.resolve(true);
+  }
+  net.pending.push(fields);
+  emitRoom();
+  const job = net.chain.then(async () => {
+    if (net.id !== id) return false;
+    let ok = true;
+    try { await apiRetry("PATCH", id, fields); }
+    catch (e) { ok = false; if (!quiet) toast(errorText(e)); }
+    if (net.id !== id) return ok;
+    net.pending = net.pending.filter(p => p !== fields);
+    if (ok) net.server = applyFields(net.server, fields);
+    emitRoom();
+    return ok;
+  });
+  net.chain = job.catch(() => {});
+  return job;
+}
+function setNet(mode) {
+  const text = mode === "local" ? "Faqat shu qurilmada" : mode === "bad" ? "Qayta ulanmoqda" : "Onlayn";
+  document.querySelectorAll("[data-net]").forEach(el => {
+    el.className = "net " + mode;
+    if (el.lastElementChild.textContent !== text) el.lastElementChild.textContent = text;
+  });
+}
+
+/* =====================================================================
+   7. O'YIN HOLATI
+   ===================================================================== */
+const state = {
+  screen: "lobby", room: null, sinov: false, sinovRole: "mute",
+  gameId: null, round: 0, emojiId: null, history: [], wrongTs: 0, tickSec: -1, ended: null, advancing: false, timeoutSent: false
+};
+function shuffle(a) {
+  a = a.slice();
+  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+  return a;
+}
+function roundFields(n, delay) {
+  const cfg = CONFIG.ROUNDS[n - 1];
+  return { round: n, wireColors: shuffle(COLORS), sequence: shuffle(COLORS).slice(0, cfg.count), step: 0, cutWires: null,
+    durationSec: cfg.sec, endsAt: Math.round(now() + delay + cfg.sec * 1000), lastEmoji: null, lastWrong: null };
+}
+const newGame = () => ({ ...roundFields(1, INTRO_MS), status: "playing", reason: null, strikes: 0, gameId: randId() });
+const seatOf = () => { const s = now(); return { id: MY_ID, name: MY_NAME, seen: Math.round(s) }; };
+const isStale = seat => now() - (seat?.seen || 0) > STALE_MS;
+const isFree = seat => !seat || (seat.id !== MY_ID && isStale(seat));
+const myRole = (room = state.room) => ROLES.find(r => room?.roles?.[r]?.id === MY_ID) || null;
+const activeRole = () => state.sinov ? state.sinovRole : myRole();
+const roundDone = r => r.sequence.length > 0 && r.step >= r.sequence.length;
+
+/* =====================================================================
+   8. EKRAN YORDAMCHILARI
+   ===================================================================== */
+const ORDER = ["lobby", "wait", "game"];
+function showScreen(name) {
+  if (state.screen !== name) {
+    state.screen = name;
+    ORDER.forEach((s, i) => {
+      const el = $("screen-" + s);
+      el.classList.toggle("active", s === name);
+      el.classList.toggle("past", i < ORDER.indexOf(name));
+    });
+    $("input-code").blur();
+    document.body.classList.toggle("in-game", name === "game");
+    try { name === "lobby" ? tg?.BackButton?.hide() : tg?.BackButton?.show(); } catch (_) {}
+    tgCall(name === "lobby" ? "disableClosingConfirmation" : "enableClosingConfirmation");
+    if (name === "lobby") startRelay();
+  }
+  syncTheme();
+}
+function syncTheme() {
+  const blind = state.screen === "game" && activeRole() === "blind";
+  if (document.body.classList.contains("blind-mode") === blind) return;
+  document.body.classList.toggle("blind-mode", blind);
+  document.querySelector('meta[name="theme-color"]').content = blind ? "#000000" : "#1C1310";
+  tgCall("setHeaderColor", blind ? "#000000" : "#1C1310");
+}
+/* Faqat o'zgarganda qayta chizadi: animatsiya uzilmaydi, rasm lipillamaydi */
+function html(el, str) {
+  if (el._h === str) return false;
+  el._h = str; el.innerHTML = str;
+  return true;
+}
+let toastTimer;
+function toast(msg) {
+  const t = $("toast");
+  t.textContent = msg; t.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove("show"), 1600 + msg.length * 40);
+}
+let bannerTimer;
+function banner(em, title, sub, ms) {
+  $("bn-em").innerHTML = ae(em, 96); $("bn-title").textContent = title; $("bn-sub").textContent = sub;
+  $("banner").classList.add("show");
+  clearTimeout(bannerTimer);
+  bannerTimer = setTimeout(() => $("banner").classList.remove("show"), ms);
+}
+async function busy(btn, fn) {
+  if (btn.disabled) return;
+  btn.disabled = true; btn.classList.add("busy");
+  try { await fn(); } finally { btn.disabled = false; btn.classList.remove("busy"); }
+}
+async function copy(text) {
+  try { await navigator.clipboard.writeText(text); return true; } catch (_) {}
+  const ta = document.createElement("textarea"); // clipboard API yopiq WebView'lar uchun
+  ta.value = text; ta.style.cssText = "position:fixed;opacity:0;user-select:text;-webkit-user-select:text";
+  document.body.appendChild(ta); ta.select();
+  let ok = false;
+  try { ok = document.execCommand("copy"); } catch (_) {}
+  ta.remove();
+  return ok;
+}
+
+/* =====================================================================
+   9. AMALLAR
+   ===================================================================== */
+function resetTracking() {
+  Object.assign(state, { gameId: null, round: 0, emojiId: null, history: [], wrongTs: 0, tickSec: -1, ended: null, advancing: false, timeoutSent: false });
+  $("overlay-end").classList.remove("show");
+  $("banner").classList.remove("show");
+}
+const loadRoom = async id => normalize(fbUrl() ? await apiRetry("GET", id) : JSON.parse(local.get("sapyor_room_" + id) || "null"));
+
+async function createRoom() {
+  sfx.click(); haptic();
+  try {
+    await syncClock();
+    let id, old;
+    for (let i = 0; i < 6; i++) { // band kodni bosib ketmaslik uchun
+      id = String(Math.floor(1000 + Math.random() * 9000));
+      old = await loadRoom(id);
+      if (!old || ROLES.every(r => isFree(old.roles[r]))) break;
+    }
+    const room = { roomId: id, status: "waiting", createdAt: Date.now(), roles: { mute: seatOf() } };
+    if (fbUrl()) await apiRetry("PUT", id, room);
+    else local.set("sapyor_room_" + id, JSON.stringify(room));
+    state.sinov = false; state.room = null;
+    resetTracking();
+    openRoom(id, room);
+  } catch (e) { toast(errorText(e)); haptic("error"); }
+}
+async function joinRoom(raw) {
+  const id = String(raw || "").replace(/\D/g, "").slice(0, 4);
+  if (id.length !== 4) {
+    toast("4 xonali kodni kiriting"); haptic("warning"); $("input-code").focus();
+    return;
+  }
+  sfx.click(); haptic();
+  try {
+    const [room] = await Promise.all([loadRoom(id), syncClock()]);
+    if (!room) {
+      toast(fbUrl() ? `${id} xonasi topilmadi. Kodni tekshiring` : "Firebase ulanmagan"); haptic("error");
+      anim($("code-wrap"), [0, -8, 8, -5, 5, 0].map(x => ({ transform: `translateX(${x}px)` })), { duration: 380 });
+      return;
+    }
+    // Avval butunlay bo'sh joy, bo'lmasa aloqasi uzilgan o'yinchining joyi
+    const seat = myRole(room) || ROLES.find(r => !room.roles[r]) || ROLES.find(r => isFree(room.roles[r]));
+    if (!seat) { toast("Xona to‘la: uchala rol ham band"); haptic("warning"); return; }
+    state.sinov = false; state.room = null;
+    resetTracking();
+    openRoom(id, room);
+    await writeRoom({ ["roles/" + seat]: seatOf() });
+    setInput("");
+  } catch (e) { toast(errorText(e)); haptic("error"); }
+}
+function startSinov() {
+  sfx.click(); haptic("medium");
+  closeRoom(); resetTracking();
+  state.sinov = true; state.sinovRole = "mute";
+  requestWakeLock();
+  onRoomUpdate(normalize({ roomId: "SINOV", ...newGame() }));
+}
+function pickRole(role) {
+  const seat = state.room?.roles[role];
+  if (!state.room || seat?.id === MY_ID) return;
+  sfx.click(); haptic();
+  if (!isFree(seat)) { toast(`${ROLE_NAME[role]} band: ${seat.name}`); haptic("warning"); return; }
+  const f = { ["roles/" + role]: seatOf() }, mine = myRole();
+  if (mine) f["roles/" + mine] = null; // eski joy ham shu yozuvda bo'shaydi
+  writeRoom(f);
+}
+async function startGame() {
+  if (!state.room) return;
+  if (!myRole()) { toast("Avval rol tanlang"); haptic("warning"); return; }
+  haptic("medium"); requestWakeLock();
+  await writeRoom(newGame());
+}
+function sendEmoji(key) {
+  if (state.room?.status !== "playing") return;
+  sfx.emoji(); haptic();
+  writeRoom({ lastEmoji: { id: randId(), key } });
+}
+function cutWire(i) {
+  const room = state.room;
+  if (room?.status !== "playing" || state.advancing || roundDone(room) || room.cutWires.includes(i)) return;
+  const r = $("wires").querySelector(`[data-wire="${i}"] .whole`).getBoundingClientRect();
+  const x = r.left + r.width / 2, y = r.top + r.height / 2;
+
+  if (room.wireColors[i] === room.sequence[room.step]) {
+    sfx.snip(); haptic("medium");
+    burst(x, y, ["#FFFFFF"], 24, 7);
+    const step = room.step + 1, f = { step, cutWires: [...room.cutWires, i] };
+    if (step >= room.sequence.length && room.round >= CONFIG.ROUNDS.length) { f.status = "won"; f.reason = "defused"; }
+    writeRoom(f);
+    if (step >= room.sequence.length && !f.status) scheduleNextRound();
+  } else {
+    sfx.strike(); haptic("error"); shake();
+    anim($("wires").querySelector(`[data-wire="${i}"]`), [0, -9, 9, -6, 6, 0].map(v => ({ transform: `translateX(${v}px)` })), { duration: 380 });
+    state.wrongTs = now();
+    const strikes = room.strikes + 1, f = { strikes, lastWrong: { idx: i, ts: state.wrongTs } };
+    if (strikes >= CONFIG.MAX_STRIKES) { f.status = "lost"; f.reason = "strikes"; }
+    writeRoom(f);
+  }
+}
+function scheduleNextRound() {
+  if (state.advancing) return;
+  state.advancing = true;
+  const { gameId, round } = state.room;
+  setTimeout(() => {
+    state.advancing = false;
+    const r = state.room;
+    if (r?.status === "playing" && r.gameId === gameId && r.round === round) writeRoom(roundFields(round + 1, ROUND_GAP_MS));
+  }, 900);
+}
+function goLobby() {
+  closeRoom();
+  state.room = null; state.sinov = false;
+  resetTracking();
+  $("vignette").classList.remove("pulse", "flash");
+  showScreen("lobby");
+}
+function leaveToLobby() {
+  if (state.screen === "lobby") return;
+  sfx.click(); haptic();
+  const id = net.id, room = state.room, mine = myRole();
+  const sinov = state.sinov;
+  goLobby();
+  if (sinov || !id || !room) return;
+  const last = !ROLES.some(r => room.roles[r] && r !== mine && !isStale(room.roles[r]));
+  if (fbUrl()) (last ? api("DELETE", id) : mine ? api("PATCH", id, { ["roles/" + mine]: null }) : Promise.resolve()).catch(() => {});
+  else if (last) local.del("sapyor_room_" + id);
+}
+function share() {
+  haptic();
+  const id = net.id, bot = CONFIG.BOT_USERNAME.replace(/^@/, "").trim();
+  const url = bot ? `https://t.me/${bot}/${CONFIG.APP_SHORT_NAME}?startapp=room_${id}` : `${location.origin}${location.pathname}?room=${id}`;
+  const text = `💣 SAPYOR o‘ynaymizmi? Xona kodi: ${id}`;
+  if (inTelegram) return tgCall("openTelegramLink", `https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent(text)}`);
+  if (navigator.share) return navigator.share({ title: "SAPYOR", text, url }).catch(() => {});
+  copy(url).then(ok => toast(ok ? "Havola nusxalandi" : `Xona kodi: ${id}`));
+}
+
+/* =====================================================================
+   10. CHIZISH
+   ===================================================================== */
+function onRoomUpdate(room) {
+  if (!room) return;
+  state.room = room;
+
+  if (room.status === "waiting") { showScreen("wait"); renderWait(); return; }
+
+  if (room.gameId !== state.gameId) { // yangi o'yin (barcha telefonlarda)
+    resetTracking();
+    state.gameId = room.gameId;
+    requestWakeLock();
+  }
+  showScreen("game");
+
+  if (room.status === "playing" && room.round !== state.round) {
+    const first = state.round === 0, fresh = room.endsAt - now() > room.durationSec * 1000 - 500;
+    state.round = room.round; state.history = []; state.emojiId = null; state.tickSec = -1; state.timeoutSent = false;
+    const role = activeRole(), n = room.sequence.length;
+    if (first && state.sinov) banner("bomb", "Sinov", "Tepadan rollarni almashtirib ko‘ring", INTRO_MS - 400);
+    else if (first && role) banner(role, `Rolingiz: ${ROLE_NAME[role]}`, ROLE_TIP[role], fresh ? INTRO_MS - 400 : 1500);
+    else if (!first) banner("ok", `${room.round}-raund`, `${n} ta sim, ${room.durationSec} soniya`, ROUND_GAP_MS - 150);
+    sfx.round(); haptic("success");
+  }
+  if (room.lastWrong && room.lastWrong.ts > state.wrongTs) {
+    state.wrongTs = room.lastWrong.ts;
+    shake(); haptic("error");
+  }
+  if (room.lastEmoji && room.lastEmoji.id !== state.emojiId) {
+    state.emojiId = room.lastEmoji.id;
+    state.history = [{ id: room.lastEmoji.id, key: room.lastEmoji.key }, ...state.history].slice(0, 6);
+    if (activeRole() === "deaf") haptic("medium");
+  }
+  renderGame();
+  if (room.status !== "playing") showEnd(room);
+}
+
+function renderWait() {
+  const room = state.room;
+  if (html($("wait-code"), [...net.id].map(d => `<span>${d}</span>`).join("")))
+    [...$("wait-code").children].forEach((el, i) => anim(el, [{ transform: "translateY(-46px) rotate(-14deg)", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 620, delay: 120 + i * 75, easing: SPRING, fill: "backwards" }));
+  let count = 0;
+  for (const r of ROLES) {
+    const seat = room.roles[r], card = document.querySelector(`.seat[data-role="${r}"]`), who = card.querySelector(".who");
+    const mine = seat?.id === MY_ID, taken = !!seat && !mine && !isStale(seat);
+    if (mine || taken) count++;
+    card.classList.toggle("mine", mine); card.classList.toggle("taken", taken);
+    const text = mine ? "Siz" : taken ? seat.name || "O‘yinchi" : seat ? "Aloqa yo‘q" : "Bo‘sh";
+    if (who.textContent !== text) {
+      const was = who.textContent;
+      who.textContent = text;
+      if (was) { pop(card, 1.07); if (taken) { sfx.emoji(); haptic(); } }
+    }
+  }
+  $("wait-note").textContent = !myRole() ? "O‘zingizga rol tanlang" : count >= 3 ? "Hamma joyida, boshlasa bo‘ladi" : `Yana ${3 - count} o‘yinchi kerak`;
+}
+
+function renderGame() {
+  const room = state.room, role = activeRole() || "mute", ri = ROLES.indexOf(role);
+  document.querySelectorAll("#strikes .strike").forEach((p, i) => p.classList.toggle("hit", i < room.strikes));
+  const total = CONFIG.ROUNDS.length;
+  html($("rounds"), CONFIG.ROUNDS.map(() => "<i></i>").join("") + `<span>${room.round}-raund</span>`);
+  $("rounds").querySelectorAll("i").forEach((el, i) => el.style.setProperty("--p", i + 1 < room.round ? 1 : i + 1 === room.round ? room.step / (room.sequence.length || 1) : 0));
+
+  $("tabs").classList.toggle("visible", state.sinov);
+  $("tabs").style.setProperty("--i", ri);
+  document.querySelectorAll("#tabs button").forEach(b => b.classList.toggle("active", b.dataset.switch === role));
+  ROLES.forEach((r, i) => { const p = $("pane-" + r); p.classList.toggle("active", r === role); p.classList.toggle("left", i < ri); });
+
+  const gone = state.sinov ? [] : ROLES.filter(r => r !== role && (!room.roles[r] || isStale(room.roles[r])));
+  $("hint").classList.toggle("alert", gone.length > 0);
+  $("hint").textContent = state.sinov ? "Uchala rolni navbat bilan o‘ynang"
+    : gone.length ? `${gone.map(r => ROLE_NAME[r]).join(" va ")} yo‘q. Xona kodi: ${net.id}`
+    : role === "mute" ? "Ovozli chatda ham jim turing" : role === "deaf" ? "Sizda ovoz o‘chirilgan" : "Kar aytgan raqamni bosing";
+
+  renderMute(room); renderDeaf(room); renderBlind(room);
+  if (role === "blind" && !state.sinov) syncTheme();
+}
+function renderMute(room) {
+  const n = room.sequence.length;
+  $("mute-tip").textContent = roundDone(room) ? "Zo‘r!" : n === 1 ? "Shu rangni yuboring" : "Belgilangan rangni yuboring";
+  html($("seq"), room.sequence.map(c => `<div class="seq-item" aria-label="${COLOR_UZ[c]}">${ae(c, 36)}</div>`).join("") + `<!--${room.round}-->`);
+  $("seq").querySelectorAll(".seq-item").forEach((el, i) => { el.classList.toggle("done", i < room.step); el.classList.toggle("curr", i === room.step); });
+}
+function renderDeaf(room) {
+  const cur = state.history[0];
+  if (html($("spot-main"), cur ? ae(cur.key, 96) + `<!--${cur.id}-->` : '<span class="waiting" aria-label="Kutilmoqda"><i></i><i></i><i></i></span>') && cur)
+    anim($("spot-main").firstElementChild, [{ transform: "translateY(-70px) scale(.4)", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 480, easing: SPRING });
+  html($("spot-hist"), state.history.slice(1).map(h => ae(h.key, 24)).join(""));
+  html($("legend"), room.wireColors.map((c, i) => `<div class="leg" aria-label="${COLOR_UZ[c]}: ${i + 1}">${ae(c, 42)}<b>${i + 1}</b></div>`).join("") + `<!--${room.round}-->`);
+  $("legend").querySelectorAll(".leg").forEach((el, i) => {
+    const cut = room.cutWires.includes(i);
+    el.classList.toggle("cut", cut);
+    el.classList.toggle("glow", !cut && cur?.key === room.wireColors[i]);
+  });
+}
+const WIRE_X = [45, 125, 205, 285];
+const WIRE_BEND = [-14, 13, -12, 14];
+function buildWires() {
+  return `<svg viewBox="0 0 330 220" preserveAspectRatio="none">` + WIRE_X.map((x, i) => {
+    const b = WIRE_BEND[i], top = `M${x} 14 C${x + b} 44, ${x + b} 80, ${x} 108`, bot = `C${x - b} 140, ${x - b} 176, ${x} 206`;
+    const both = d => `<path class="o" d="${d}"/><path class="n" d="${d}"/>`;
+    return `<g class="wire" data-wire="${i}" style="--a:${b > 0 ? 13 : -13}deg;--b:${b > 0 ? 11 : -11}deg">
+      <path class="hit" d="${top} ${bot}"/>
+      <g class="whole">${both(top + " " + bot)}</g>
+      <g class="half top" style="transform-origin:${x}px 14px">${both(top)}</g>
+      <g class="half bot" style="transform-origin:${x}px 206px">${both(`M${x} 112 ` + bot)}</g></g>`;
+  }).join("") + [0, 206].map(y => `<rect x="4" y="${y}" width="322" height="14" rx="7" fill="#000" stroke="#fff" stroke-width="2.5"/>`).join("") + `</svg>`;
+}
+function renderBlind(room) {
+  html($("dots"), room.sequence.map(() => "<i></i>").join("") + `<!--${room.round}-->`);
+  $("dots").querySelectorAll("i").forEach((el, i) => { el.className = i < room.step ? "done" : i === room.step ? "curr" : ""; });
+  html($("wires"), buildWires() + `<!--${room.gameId}${room.round}-->`);
+  html($("nums"), [0, 1, 2, 3].map(i => `<button class="num" data-num="${i}">${i + 1}</button>`).join(""));
+  for (let i = 0; i < 4; i++) {
+    const cut = room.cutWires.includes(i);
+    $("wires").querySelector(`[data-wire="${i}"]`).classList.toggle("cut", cut);
+    $("nums").children[i].disabled = cut;
+  }
+}
+function showEnd(room) {
+  const key = room.gameId + room.status;
+  if (state.ended === key) return;
+  state.ended = key;
+  const won = room.status === "won";
+  $("banner").classList.remove("show");
+  $("vignette").classList.remove("pulse");
+  $("end-emoji").innerHTML = ae(won ? "party" : "boom", 96);
+  $("end-title").textContent = won ? "Bomba zararsizlantirildi" : "Bomba portladi";
+  $("end-sub").textContent = won
+    ? (room.strikes ? `5 raund, ${room.strikes} ta xato` : "5 raund, birorta ham xatosiz")
+    : `${room.reason === "timeout" ? "Vaqt tugadi" : "3 ta xato bo‘ldi"}, ${room.round}-raundda to‘xtadingiz`;
+  if (won) {
+    sfx.win(); haptic("success");
+    [0, 250, 550].forEach((d, i) => setTimeout(() => burst(innerWidth * [.5, .2, .8][i], innerHeight * .35, Object.values(COLOR_HEX), 45, 13, true), d));
+  } else {
+    sfx.boom(); haptic("error"); shake();
+    anim($("whiteout"), [{ opacity: 1 }, { opacity: 0 }], { duration: 700, easing: "ease-out" });
+    burst(innerWidth / 2, innerHeight * .4, ["#FF4757", "#FF8A00", "#FFD026", "#FFFFFF"], 90, 16);
+  }
+  setTimeout(() => { if (state.ended === key) $("overlay-end").classList.add("show"); }, won ? 500 : 750);
+}
+
+/* =====================================================================
+   11. TAYMER VA PILIK
+   ===================================================================== */
+const cord = $("fuse-cord"), twist = $("fuse-twist"), CORD_LEN = cord.getTotalLength();
+const digits = [...$("timer").querySelectorAll("span:not(.col)")];
+function frame() {
+  requestAnimationFrame(frame);
+  const room = state.room;
+  if (state.screen !== "game" || room?.status !== "playing") return;
+  const total = room.durationSec * 1000, frozen = roundDone(room);
+  if (frozen) return; // raund yutildi: taymer to'xtaydi
+  const left = Math.min(total, Math.max(0, room.endsAt - now()));
+  const len = CORD_LEN * left / total, pt = cord.getPointAtLength(len);
+  cord.style.strokeDasharray = `${len} ${CORD_LEN + 20}`;
+  let dash = "";
+  for (let d = 0; d < len - 5; d += 11) dash += "2 9 ";
+  if (twist._d !== dash) { twist._d = dash; twist.style.strokeDasharray = dash ? `0 5 ${dash} 0 999` : "0 999"; }
+  $("fuse-spark").setAttribute("transform", `translate(${pt.x} ${pt.y})`);
+
+  const sec = Math.ceil(left / 1000);
+  if (sec === state.tickSec) return;
+  state.tickSec = sec;
+  const s = String(Math.floor(sec / 60)).padStart(2, "0") + String(sec % 60).padStart(2, "0");
+  digits.forEach((el, i) => {
+    if (el.textContent === s[i]) return;
+    el.textContent = s[i];
+    anim(el, [{ transform: "translateY(-45%)", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 260, easing: OUT });
+  });
+  $("timer").classList.toggle("warn", sec <= 12 && sec > 6);
+  $("timer").classList.toggle("crit", sec <= 6);
+  $("vignette").classList.toggle("pulse", sec <= 6 && sec > 0);
+  if (sec > 0 && sec <= 10) sfx.tick(sec <= 5);
+}
+requestAnimationFrame(frame);
+
+setInterval(() => {
+  const room = state.room;
+  if (room?.status !== "playing") return;
+  const driver = state.sinov || myRole() === "blind"; // hisobni Ko'r yuritadi
+  const late = now() - room.endsAt;
+  if (roundDone(room)) {
+    // Ko'rning telefoni o'chib qolsa, boshqalar raundni davom ettiradi
+    if (driver || late > 3000) scheduleNextRound();
+  } else if (late > (driver ? 0 : 3000) && !state.timeoutSent) {
+    state.timeoutSent = true;
+    writeRoom({ status: "lost", reason: "timeout" }).then(ok => { if (!ok) state.timeoutSent = false; });
+  }
+}, 250);
+
+setInterval(() => {
+  const mine = myRole();
+  if (net.id && mine) writeRoom({ [`roles/${mine}/seen`]: Math.round(now()) }, true);
+}, HEARTBEAT_MS);
+
+document.addEventListener("visibilitychange", () => { // Telegram'ga qaytganda darrov yangilanadi
+  if (document.hidden || !net.id) return;
+  if (state.screen === "game") requestWakeLock();
+  if (fbUrl()) { openStream(); refreshRoom(); }
+});
+
+/* =====================================================================
+   12. LOBBI ANIMATSIYASI: rang → raqam → kesish
+   ===================================================================== */
+let relayOn = false;
+async function startRelay() {
+  if (relayOn || calm) return;
+  relayOn = true;
+  const box = $("relay"), pk = $("packet"), faces = box.querySelectorAll(".face");
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  const hop = el => anim(el, [{ transform: "none" }, { transform: "translateY(-12px) scale(1.12)" }, { transform: "none" }], { duration: 460, easing: OUT });
+  const travel = path => new Promise(done => {
+    const L = path.getTotalLength(), t0 = performance.now(), k = box.clientWidth / 360;
+    pk.style.opacity = 1;
+    (function step(t) {
+      const p = Math.min(1, Math.max(0, (t - t0) / 850)), e = p < .5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
+      const q = path.getPointAtLength(L * e), s = Math.min(1, p * 6, (1 - p) * 6);
+      pk.style.transform = `translate(${q.x * k}px,${q.y * k}px) scale(${s})`;
+      if (p < 1) requestAnimationFrame(step); else { pk.style.opacity = 0; done(); }
+    })(t0);
+  });
+  await wait(700);
+  while (state.screen === "lobby") {
+    if (document.hidden) { await wait(500); continue; }
+    const c = COLORS[Math.floor(Math.random() * 4)];
+    hop(faces[0]); pk.textContent = ""; pk.style.background = COLOR_HEX[c];
+    await travel($("rope1"));
+    hop(faces[1]); pk.textContent = 1 + Math.floor(Math.random() * 4); pk.style.background = "#FBF1E4";
+    await travel($("rope2"));
+    hop(faces[2]);
+    if (state.screen === "lobby") { const r = faces[2].getBoundingClientRect(); burst(r.left + r.width / 2, r.top + r.height / 2, [COLOR_HEX[c], "#FFFFFF"], 14, 5); }
+    await wait(1500);
+  }
+  relayOn = false;
+}
+
+/* =====================================================================
+   13. ULASH
+   ===================================================================== */
+const codeInput = $("input-code"), cells = [...document.querySelectorAll(".code-cell")];
+function setInput(v) {
+  v = String(v).replace(/\D/g, "").slice(0, 4);
+  codeInput.value = v;
+  cells.forEach((c, i) => {
+    const ch = v[i] || "";
+    if (ch && c.textContent !== ch) anim(c, [{ transform: "scale(.8)" }, { transform: "none" }], { duration: 300, easing: SPRING });
+    c.textContent = ch || (v ? "" : "1234"[i]);
+    c.classList.toggle("full", !!ch); c.classList.toggle("ghost", !v);
+    c.classList.toggle("caret", i === Math.min(v.length, 3));
+  });
+}
+const doJoin = v => busy($("btn-join"), () => joinRoom(v));
+codeInput.addEventListener("input", () => {
+  setInput(codeInput.value);
+  if (codeInput.value.length === 4) { codeInput.blur(); doJoin(codeInput.value); }
+});
+codeInput.addEventListener("keydown", e => { if (e.key === "Enter") doJoin(codeInput.value); });
+const click = (id, fn) => $(id).addEventListener("click", fn);
+click("btn-join", () => doJoin(codeInput.value));
+click("btn-create", e => busy(e.currentTarget, createRoom));
+click("btn-sinov", startSinov);
+click("btn-start", e => busy(e.currentTarget, startGame));
+click("btn-replay", e => busy(e.currentTarget, async () => {
+  if (state.sinov) return startSinov();
+  if (state.room && state.room.status !== "playing") await writeRoom(newGame());
+}));
+["btn-wait-leave", "btn-game-leave", "btn-end-home"].forEach(id => click(id, leaveToLobby));
+click("btn-share", share);
+click("code-copy", async () => { haptic(); toast(await copy(net.id) ? "Kod nusxalandi" : `Xona kodi: ${net.id}`); });
+document.querySelectorAll(".seat").forEach(c => c.addEventListener("click", () => pickRole(c.dataset.role)));
+$("tabs").addEventListener("click", e => {
+  const b = e.target.closest("[data-switch]");
+  if (!b || !state.room) return;
+  sfx.click(); haptic();
+  state.sinovRole = b.dataset.switch;
+  syncTheme(); renderGame();
+});
+$("wires").addEventListener("click", e => { const g = e.target.closest("[data-wire]"); if (g) cutWire(+g.dataset.wire); });
+$("nums").addEventListener("click", e => { const b = e.target.closest("[data-num]"); if (b) cutWire(+b.dataset.num); });
+$("keys").addEventListener("click", e => {
+  const b = e.target.closest("[data-send]");
+  if (!b) return;
+  const r = b.getBoundingClientRect();
+  flyEmoji(b.dataset.send, r.left + r.width / 2, r.top + r.height / 2);
+  sendEmoji(b.dataset.send);
+});
+const drawSound = () => { $("btn-sound").innerHTML = ae(soundOn ? "sound" : "muted", 22); };
+click("btn-sound", () => {
+  soundOn = !soundOn;
+  local.set("sapyor_sound", soundOn ? "1" : "0");
+  drawSound(); pop($("btn-sound")); sfx.click();
+});
+click("btn-settings", () => { $("input-fb-url").value = fbUrl(); $("overlay-settings").classList.add("show"); });
+click("btn-fb-close", () => $("overlay-settings").classList.remove("show"));
+click("btn-fb-save", () => {
+  const v = $("input-fb-url").value.trim();
+  if (v && !v.startsWith("https://")) return toast("Manzil https:// bilan boshlansin");
+  local.set("sapyor_fb_url", v);
+  setNet(fbUrl() ? "online" : "local");
+  $("overlay-settings").classList.remove("show");
+});
+
+document.querySelectorAll("[data-em]").forEach(el => { el.innerHTML = ae(el.dataset.em, +el.dataset.sz); });
+$("keys").innerHTML = COLORS.map(c => `<button class="key" data-send="${c}" aria-label="${COLOR_UZ[c]}">${ae(c, 44)}</button>`).join("")
+  + ["ok", "no", "warn", "wait"].map(k => `<button class="key aux" data-send="${k}" aria-label="${COLOR_UZ[k]}">${ae(k, 27)}</button>`).join("");
+$("bg").innerHTML = [["blind", "4%", "12%", 58, 9], ["deaf", "80%", "20%", 66, 12], ["mute", "8%", "66%", 62, 11], ["blind", "82%", "70%", 52, 10]]
+  .map(([k, x, y, s, d]) => `<div class="bg-monkey" style="left:${x};top:${y};--d:${d}s">${ae(k, s)}</div>`).join("");
+$("btn-settings").innerHTML = ae("gear", 22);
+$("btn-settings").hidden = !!CONFIG.FIREBASE_DB_URL;
+drawSound(); setInput(""); setNet(fbUrl() ? "online" : "local");
+startRelay(); syncClock();
+
+/* Havola orqali kirish: ?startapp=room_1234 yoki ?room=1234 */
+(() => {
+  const q = new URLSearchParams(location.search);
+  const code = (tg?.initDataUnsafe?.start_param || q.get("tgWebAppStartParam") || q.get("room") || "").match(/^(?:room_)?(\d{4})$/)?.[1];
+  if (code) { setInput(code); doJoin(code); }
+})();
+</script>
+</body>
+</html>
